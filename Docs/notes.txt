@@ -1,0 +1,11 @@
+Final presentation:
+3-5 slides, 5-7 minutes:
+Include system diagram
+Include how AI coding agents were used
+    Maybe brief documentation of code/system architecture
+Results / walkthrough of Results
+Keep model (diagram) and implementation seperate
+
+Have projects submitted by monday evening at latest
+    Plan for sunday night?
+
