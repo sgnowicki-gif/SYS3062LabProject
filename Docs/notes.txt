@@ -42,3 +42,11 @@ Can add data layer if needed
 Professor will be reading through all documentation and files
     Be thorough
     
+
+
+Experiment:
+Change second server to TSA precheck only
+    Always open
+    seperate queue
+    Serves 30% of customers (pre-determined on arrival to system)
+    Faster service time (will assume twice as fast, therefore halve the A parameter)
