@@ -9,3 +9,36 @@ Keep model (diagram) and implementation seperate
 Have projects submitted by monday evening at latest
     Plan for sunday night?
 
+
+Notes on the general coding process
+Should have model/model diagram
+Assumptions docs: should have all details, rules, and parameters of the system
+
+Software/implementation:
+Think about toolchains/programming language
+What libraries are needed
+How to organize the Software
+    what folders/files do different parts go in
+    folder/directory structure
+    Doesn't have to be advanced
+
+Instructions for coding agent (agent.txt)
+    can pull from slides for that
+
+Tests
+    Should have a seperate documentation file for Tests
+    And test code
+    Don't need too many for this
+
+Scenario file describing before and after changes
+    Describe the experimental design of the model
+    Current and proposed change
+    Include number of replicates
+        Do we need to study what n should be
+
+Can add data layer if needed    
+    Include data (for instance airport arrivals departures etc)
+
+Professor will be reading through all documentation and files
+    Be thorough
+    
