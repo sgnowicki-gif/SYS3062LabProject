@@ -1,3 +1,8 @@
 These are instructions for LLMs to follow when creating code for this project. All instructions must be followed at all times.
-1) Never change, alter, or bend any test code to allow the code to pass the tests. If tests fail, report why.
-2) All assumptions and rules must be clearly adressed and commented. Each should only exist in one place in the code, not spread across multiple functions
+1. Before writing code, name the assumption ID(s) the change implements. If none
+exists, stop and propose an assumptions-document change instead of coding it.
+3. Routing rules stay pure functions: (customer, stations, params, rng) -> destination.
+4. Functions do one thing and fit on a screen (aim <= 25 lines).
+5. No new dependencies, frameworks, abstract base classes or plugin systems unless asked.
+8. Never weaken or delete a verification test to make it pass; report the failure.
+9. Fit coding files and solutions into predescribed architecture
