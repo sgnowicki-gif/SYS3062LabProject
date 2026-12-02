@@ -1,0 +1,40 @@
+SYS 3062 Lab Project - Verification Tests
+Sebastian Nowicki & Pearce Buckley
+
+How to run (from the repo root, Python 3.8+, standard library only):
+    python -m unittest discover -s Tests -v
+
+Test code: Tests/test_model.py
+Each test checks one assumption from Docs/Assumptions.txt (ID in brackets).
+
+Random variates (TestDistributions)
+    - Inter-arrival times are never negative                      [A9]
+    - Sample mean of inter-arrival times matches the Burr XII mean [A9]
+    - Sample mean of bag-check service matches lognormal mean      [A10]
+    - Sample mean of security service matches gen. gamma mean      [A11]
+    - Fraction of passengers with a checked bag is about 0.45      [A2]
+    (100,000 samples each; tolerances are several standard errors.)
+
+Routing rules (TestRouting) - pure functions, checked in isolation
+    - Bag passengers go to bag check, others go straight to security [A2, A3]
+    - After bag check: security before 8:30 pm, turned away after    [A1, A3]
+    - Bag check uses server 1 when both are idle, server 2 when 1 is busy [A4]
+    - A closed lane 2 is never picked; an open idle lane 2 is        [A5, A6]
+    - Lane 2 opens at 11 waiting (not 10); closes at 2 waiting (not 3) [A6]
+
+Whole-day checks (TestWholeDay) - one seeded day at baseline settings
+    - Every passenger either exits security or is turned away       [A7, A8]
+    - No arrivals at or after 8:00 pm                               [A1]
+    - No service starts after 8:30 pm                               [A1]
+    - Bag passengers reach security only after bag check ends;
+      no-bag passengers never visit bag check                       [A3]
+    - Security is served first-in, first-out                        [A5, A7]
+    - Same seed gives identical results (reproducibility)
+
+Scenario checks (TestScenarios) - extreme inputs with a known answer
+    - Very fast security: lane 2 never opens                        [A6]
+    - Very slow security: lane 2 opens and serves passengers        [A6]
+    - Very slow bag check: passengers are turned away, all at or
+      after 8:30 pm                                                 [A1]
+
+Rule: tests are never weakened or deleted to make them pass (Agent.txt #8).
