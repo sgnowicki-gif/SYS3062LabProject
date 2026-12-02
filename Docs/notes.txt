@@ -50,3 +50,6 @@ Change second server to TSA precheck only
     seperate queue
     Serves 30% of customers (pre-determined on arrival to system)
     Faster service time (will assume twice as fast, therefore halve the A parameter)
+
+
+Make an analysis/scenario file seperate
