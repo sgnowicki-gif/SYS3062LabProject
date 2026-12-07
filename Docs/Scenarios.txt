@@ -1,0 +1,86 @@
+SYS 3062 Lab Project - Scenarios and Experimental Design
+Sebastian Nowicki & Pearce Buckley
+
+Scenarios are defined in Code/Experiment/scenarios.py. Run all of them side by side with:
+    python Code/Experiment/run_experiment.py
+or one of them with:
+    python Code/Experiment/run_experiment.py --scenario <name>
+
+Experiment question
+    Bag check is the bottleneck (see the 2-server stress tests below). Does adding a
+    third bag check server (A14) shorten waits, from a normal day up to double traffic?
+
+Experimental design
+    Factors: bag check servers (2 = current, 3 = proposed, A14)
+             x arrival level (A13: k = 1.0 normal, 1.5 busy, 1.75 and 2.0 stress)
+             = 8 scenarios. Only one design change (the server count) is made.
+    Replications: 20 one-day runs per scenario (A12, "Runs").
+    Seeds: replication i uses seed 3062 + i in every scenario. All random draws
+        come from one shared stream, so two scenarios start identically but
+        drift apart once a change (such as a third server) alters the order of
+        events. Arrival counts therefore differ slightly between scenarios at
+        the same k (e.g. 1318 vs 1320).
+    Output: mean of each measure across the 20 days, with a 95% t confidence
+        interval (t = 2.093, 19 degrees of freedom). p90 = 90th percentile,
+        computed within each day and then averaged over the 20 days.
+
+Scenarios
+    baseline           2 bag servers, k = 1.0   (A1-A12 as written)
+    baseline_3bag      3 bag servers, k = 1.0   (A14)
+    busy               2 bag servers, k = 1.5   (A13)
+    busy_3bag          3 bag servers, k = 1.5   (A13 + A14)
+    stress_1.75        2 bag servers, k = 1.75  (A13)
+    stress_1.75_3bag   3 bag servers, k = 1.75  (A13 + A14)
+    stress_2.0         2 bag servers, k = 2.0   (A13)
+    stress_2.0_3bag    3 bag servers, k = 2.0   (A13 + A14)
+
+Results (20 replications, seeds 3062-3081; waits/times in minutes, +/- 95% CI)
+
+  Normal and busy day     baseline       baseline_3bag  busy           busy_3bag
+  Passengers per day      1318 +/- 11    1320 +/- 14    1983 +/- 15    1979 +/- 13
+  Turned away at 8:30     0              0              0              0
+  Wait, bag check: mean   0.30 +/- 0.04  0.03 +/- 0.01  1.62 +/- 0.15  0.15 +/- 0.02
+                   p90    1.11 +/- 0.11  0.02 +/- 0.03  4.43 +/- 0.42  0.59 +/- 0.06
+  Wait, security:  mean   0.17 +/- 0.01  0.19 +/- 0.01  0.60 +/- 0.03  0.66 +/- 0.04
+                   p90    0.53 +/- 0.02  0.58 +/- 0.02  1.50 +/- 0.08  1.65 +/- 0.10
+  Time in system:  mean   1.52 +/- 0.03  1.42 +/- 0.02  2.54 +/- 0.10  1.94 +/- 0.04
+                   p90    3.17 +/- 0.06  2.84 +/- 0.03  5.72 +/- 0.30  3.63 +/- 0.08
+  Utilization, bag check  54.3%          36.1%          80.7%          53.9%
+  Utilization, lane 1     54.0%          54.0%          81.0%          80.8%
+  Lane 2 open (of day)     0.0%           0.0%           0.1%           0.1%
+  Max queue, bag check     4.3            2.3           10.2            4.6
+  Max queue, security      4.1            4.6            8.9            9.7
+
+  Stress tests            stress_1.75    stress_1.75_3bag  stress_2.0      stress_2.0_3bag
+  Passengers per day      2309 +/- 18    2313 +/- 12       2640 +/- 13     2640 +/- 15
+  Turned away at 8:30     2.5 +/- 2.6    0                 94.4 +/- 13.4   0
+  Wait, bag check: mean   9.76 +/- 3.45  0.28 +/- 0.03     51.03 +/- 6.43  0.51 +/- 0.05
+                   p90   20.43 +/- 6.29  1.02 +/- 0.08     94.97 +/- 10.26 1.60 +/- 0.14
+  Wait, security:  mean   1.19 +/- 0.05  1.26 +/- 0.03      1.52 +/- 0.04  1.64 +/- 0.03
+                   p90    2.52 +/- 0.08  2.56 +/- 0.05      2.78 +/- 0.05  2.82 +/- 0.03
+  Time in system:  mean   6.85 +/- 1.60  2.60 +/- 0.04     24.70 +/- 2.80  3.08 +/- 0.03
+                   p90   19.39 +/- 5.53  4.63 +/- 0.08     83.32 +/- 9.99  5.30 +/- 0.07
+  Utilization, bag check  94.8%          63.1%             99.7%           72.0%
+  Utilization, lane 1     92.1%          91.5%             96.0%           95.1%
+  Lane 2 open (of day)     2.2%           3.0%              8.1%           12.7%
+  Max queue, bag check    31.0            6.3             129.9             8.3
+  Max queue, security     11.3           11.7              12.4            12.2
+
+Observations
+    - The baseline is lightly loaded: servers are busy about 54% of the time and
+      lane 2 never opens.
+    - Bag check is the bottleneck. With 2 servers its wait explodes as traffic
+      rises (mean 0.30 -> 1.62 -> 9.76 -> 51.03 min; p90 up to 95 min), and at
+      double traffic about 94 passengers a day are turned away at 8:30 pm.
+    - A third bag server removes that bottleneck at every traffic level. The bag
+      check wait falls by about 90% on normal and busy days and by about 97-99% in
+      the stress tests; no one is turned away, even at double traffic. At k = 2.0
+      the mean time in system falls from 24.7 to 3.1 min (p90: 83.3 -> 5.3 min).
+      The confidence intervals do not overlap.
+    - Next bottleneck: with 3 bag servers, security becomes the limiting station.
+      At k = 2.0 lane 1 is busy 95% of the time, lane 2 is open 12.7% of the day
+      (up from 8.1%), and the p90 security wait (2.8 min) is longer than the p90
+      bag check wait (1.6 min).
+    - Side effect at every level: the security wait rises slightly (e.g. busy day
+      0.60 -> 0.66 min), because bag passengers reach security sooner and in
+      larger bunches.

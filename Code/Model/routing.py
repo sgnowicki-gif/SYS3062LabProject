@@ -20,7 +20,7 @@ def route_after_bag_check(customer, stations, params, rng):
 
 
 def pick_bag_server(customer, stations, params, rng):
-    """A4: idle bag-check server, server 1 preferred; None if all busy."""
+    """A4, A14: lowest-numbered idle bag-check server; None if all busy."""
     return _first_open_idle(stations["bag_check"])
 
 

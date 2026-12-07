@@ -20,10 +20,21 @@ Assumptions:
 11. Security checkpoint service times (seconds) are dictated by a Generalized Gamma (24.72, 3.77, 3.02) RV
     * All RV's based on phitter analysis of generated data
 12. One run of the simulation will be considered running the simulation for one day
+13. Arrival-rate multiplier k (default k = 1, the baseline). Every inter-arrival time from 9 is
+    divided by k, so k times as many passengers arrive over the same 4 am - 8 pm window.
+    The shape of the arrival distribution is unchanged, and the increase is uniform across
+    the day (no rush-hour peaks).
+    Scenarios: baseline k = 1.0; busy day k = 1.5. (k = 1.75 and 2.0 may be run as stress tests.)
+    See Docs/Scenarios.txt.
+14. Experiment - third bag check server. In the experiment scenarios there are three bag check
+    servers instead of the two in 4. They share one queue, and a passenger goes to the
+    lowest-numbered idle server (server 1, then 2, then 3). Server 3 is always open and has the
+    same service time as 10. Everything else is unchanged. See Docs/Scenarios.txt.
 
 Goal: Estimate waiting times at bag check and security over an operating day, and see what changes them.
 
 Measures: Mean queue wait at bag check and at security, and mean time in system.
+    90th percentile of each of those three (computed per day, then averaged over replications).
     Utilization (bag check, lane 1, lane 2), max queue lengths, fraction of the day lane 2 is open, passengers turned away at 8:30.
 
 Runs: 20 replications.

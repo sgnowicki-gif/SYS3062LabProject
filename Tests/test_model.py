@@ -10,6 +10,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Code"))
 
@@ -148,6 +149,76 @@ class TestScenarios(unittest.TestCase):
         away = [p for p in sim.passengers if p.turned_away]
         self.assertGreater(len(away), 0)
         self.assertTrue(all(p.turned_away_time >= P.close_time for p in away))
+
+
+class TestArrivalMultiplier(unittest.TestCase):
+    def test_gaps_divided_by_k(self):  # A13: same draws, every gap divided by k
+        busy = replace(P, arrival_multiplier=1.5)
+        base_rng, busy_rng = random.Random(4), random.Random(4)
+        for _ in range(1000):
+            self.assertAlmostEqual(dist.interarrival(busy, busy_rng),
+                                   dist.interarrival(P, base_rng) / 1.5, places=12)
+
+    def test_busy_day_has_k_times_arrivals(self):  # A13
+        busy = replace(P, arrival_multiplier=1.5)
+        base_n = sum(len(simulate_day(P, s).passengers) for s in range(5))
+        busy_n = sum(len(simulate_day(busy, s).passengers) for s in range(5))
+        self.assertAlmostEqual(busy_n / base_n, 1.5, delta=0.05)
+
+
+class TestThirdBagServer(unittest.TestCase):
+    def test_server_3_used_only_when_1_and_2_busy(self):  # A14
+        three = replace(P, n_bag_servers=3)
+        bag = Station("bag_check", 3, [True, True, True])
+        stations = {"bag_check": bag}
+        bag.busy = ["x", None, None]
+        self.assertEqual(routing.pick_bag_server(None, stations, three, None), 1)
+        bag.busy = ["x", "y", None]
+        self.assertEqual(routing.pick_bag_server(None, stations, three, None), 2)
+        bag.busy = ["x", "y", "z"]
+        self.assertIsNone(routing.pick_bag_server(None, stations, three, None))
+
+    def test_third_server_serves_passengers_in_a_day(self):  # A14
+        three = replace(P, n_bag_servers=3, arrival_multiplier=1.5)
+        sim = simulate_day(three, seed=5)
+        servers = {p.bag_check_server for p in sim.passengers if p.has_bag}
+        self.assertEqual(servers, {0, 1, 2})
+
+
+def erlang_c_wait(lam, mu, c):
+    """Textbook M/M/c mean wait in queue, Wq (Erlang C)."""
+    a, rho = lam / mu, lam / (c * mu)
+    below = sum(a ** k / math.factorial(k) for k in range(c))
+    top = a ** c / (math.factorial(c) * (1 - rho))
+    return top / (below + top) / (c * mu - lam)
+
+
+def mmc_bag_wait(lam, mu, c, seed):
+    """Run bag check as a pure M/M/c queue: everyone has a bag, exponential
+    arrivals and services, security takes no time, and a very long day."""
+    params = replace(P, n_bag_servers=c, arrival_end=100_000.0, close_time=1e12)
+    with patch("Model.simulation.has_checked_bag", lambda p, r: True), \
+         patch("Model.simulation.interarrival", lambda p, r: r.expovariate(lam)), \
+         patch("Model.simulation.bag_service", lambda p, r: r.expovariate(mu)), \
+         patch("Model.simulation.security_service", lambda p, r: 0.0):
+        return summarize_day(simulate_day(params, seed))["mean_wait_bag_check"]
+
+
+class TestQueueingBenchmark(unittest.TestCase):
+    """Step 4 verification: the event engine reproduces M/M/1 and M/M/2 theory.
+    Each check averages 5 long runs (~100,000 arrivals each); a single run
+    varies by up to ~6%, the 5-run average by about 1%."""
+
+    def check_against_theory(self, lam, mu, c):
+        expected = erlang_c_wait(lam, mu, c)
+        simulated = sum(mmc_bag_wait(lam, mu, c, seed) for seed in range(5)) / 5
+        self.assertAlmostEqual(simulated, expected, delta=0.05 * expected)
+
+    def test_mm1_matches_theory(self):  # A4, A7 (queue + server mechanics)
+        self.check_against_theory(0.5, 1.0, 1)  # Wq = 1.000 min
+
+    def test_mm2_matches_theory(self):  # A4, A7 (shared queue, 2 servers)
+        self.check_against_theory(1.0, 0.75, 2)  # Wq = 1.067 min
 
 
 if __name__ == "__main__":

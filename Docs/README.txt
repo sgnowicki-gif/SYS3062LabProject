@@ -19,10 +19,12 @@ Layout
         simulation.py       Event loop for one operating day (A1, A7, A8, A12)
         metrics.py          Per-day performance measures
     Code/Experiment/        Experiment scripts
-        run_experiment.py   20 replications of the baseline, mean +/- 95% CI
+        scenarios.py        Named scenarios: baseline, busy day, third bag server (see Docs/Scenarios.txt)
+        run_experiment.py   20 replications of every scenario side by side, mean +/- 95% CI
     Tests/                  Verification tests (see Docs/Tests.txt)
 
 How to run (from the repo root)
     python Code/Experiment/run_experiment.py
+    python Code/Experiment/run_experiment.py --scenario busy
     python Code/Experiment/run_experiment.py --reps 20 --seed 3062 --csv baseline.csv
     python -m unittest discover -s Tests -v

@@ -37,4 +37,24 @@ Scenario checks (TestScenarios) - extreme inputs with a known answer
     - Very slow bag check: passengers are turned away, all at or
       after 8:30 pm                                                 [A1]
 
+Arrival multiplier (TestArrivalMultiplier)
+    - With the same random draws, every inter-arrival gap is exactly the
+      baseline gap divided by k = 1.5                               [A13]
+    - A busy day (k = 1.5) has about 1.5x the baseline arrivals     [A13]
+
+Third bag check server (TestThirdBagServer)
+    - Server 3 is picked only when servers 1 and 2 are both busy   [A14]
+    - On a busy day with 3 servers, all three serve passengers      [A14]
+
+Queueing-theory benchmark (TestQueueingBenchmark)          [A4, A7]
+    Bag check is turned into a pure M/M/c queue for the test only: every
+    passenger has a bag, arrivals and services are exponential, security takes
+    no time, and the day lasts ~100,000 arrivals. The arrival, service and bag
+    samplers are swapped with unittest.mock.patch; the model code is unchanged.
+    The simulated mean wait in queue must be within 5% of the Erlang C formula.
+    Each check averages 5 runs: a single run varies by up to ~6% (checked over
+    10 seeds, no bias), the 5-run average by about 1%.
+    - M/M/1, lambda = 0.5/min, mu = 1/min:    theory Wq = 1.000 min
+    - M/M/2, lambda = 1/min,   mu = 0.75/min: theory Wq = 1.067 min
+
 Rule: tests are never weakened or deleted to make them pass (Agent.txt #8).

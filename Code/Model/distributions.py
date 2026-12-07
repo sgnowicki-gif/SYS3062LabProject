@@ -12,12 +12,14 @@ def has_checked_bag(params, rng):
 
 def interarrival(params, rng):
     """A9: Burr XII 4p by inverse transform (minutes); negatives clipped to 0.
+    A13: the result is divided by the arrival-rate multiplier k.
 
     CDF: F(x) = 1 - (1 + ((x - loc) / scale) ** c) ** (-d)
     """
     u = rng.random()
     core = ((1.0 - u) ** (-1.0 / params.burr_d) - 1.0) ** (1.0 / params.burr_c)
-    return max(0.0, params.burr_scale * core + params.burr_loc)
+    gap = max(0.0, params.burr_scale * core + params.burr_loc)
+    return gap / params.arrival_multiplier
 
 
 def bag_service(params, rng):

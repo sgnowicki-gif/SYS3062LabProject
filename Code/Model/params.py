@@ -15,7 +15,8 @@ class Params:
     # A2: P(passenger has a checked bag), Bernoulli.
     p_bag: float = 0.45
 
-    # A4: two bag-check servers (shared queue). A5: two security lanes.
+    # A4: two bag-check servers (shared queue); A14 experiment uses three.
+    # A5: two security lanes.
     n_bag_servers: int = 2
     n_lanes: int = 2
 
@@ -28,6 +29,9 @@ class Params:
     burr_c: float = 1.76
     burr_d: float = 5.37
     burr_loc: float = -0.05
+
+    # A13: arrival-rate multiplier k; inter-arrival times are divided by k.
+    arrival_multiplier: float = 1.0
 
     # A10: bag-check service lognormal (log-mean, log-sd), seconds.
     bag_mu: float = 4.64
