@@ -1,0 +1,134 @@
+SYS 3062 Lab Project - Analysis Specification
+Sebastian Nowicki & Pearce Buckley
+
+1. Questions
+    Q1. How long do passengers wait at bag check and at security over an
+        operating day at CHO, and how busy is each station?
+    Q2. Which station is the bottleneck, and how does it behave as traffic grows?
+    Q3. Does a third bag check server (A14) reduce waits, and what becomes the
+        next bottleneck?
+
+2. Type of simulation
+    Terminating simulation. One replication is one operating day (A12): the
+    system starts empty at 4:00 am, arrivals stop at 8:00 pm, anyone still
+    waiting at 8:30 pm is turned away, and the day ends when the last passenger
+    leaves (A1).
+    No warm-up period is removed: the real checkpoint also opens empty each
+    morning, and the question is about the whole day, so the empty start is part
+    of the system. End-of-day effects are modelled explicitly by the 8:30 pm
+    closing policy and reported as "turned away".
+
+3. Measures (computed per day in Code/Model/metrics.py; times in minutes)
+    arrivals              passengers who arrived during the day
+    completed             passengers who finished security
+    turned_away           passengers still waiting at 8:30 pm, or finishing bag check after it
+    mean_wait_bag_check   mean time from joining the bag check line to starting service,
+                          over passengers who started bag check service
+    p90_wait_bag_check    90th percentile of the same waits
+    mean_wait_security    as above, for security
+    p90_wait_security     90th percentile of security waits
+    mean_time_in_system   mean time from arrival to leaving security, over completed passengers
+    p90_time_in_system    90th percentile of time in system
+    util_bag_check        total busy time of all bag servers / (number of servers x day length)
+    util_lane1, util_lane2  busy time of each lane / day length
+    max_queue_bag_check   longest bag check line (people waiting, not in service)
+    max_queue_security    longest security line
+    frac_day_lane2_open   time lane 2 was open / day length
+    Day length = 4:00 am until the last passenger leaves (always >= 8:30 pm).
+    Turned-away passengers are counted only in turned_away; they are excluded
+    from the waits and time in system.
+
+4. Replications and confidence intervals
+    - 20 replications per configuration, seeds 3062-3081 (Docs/Architecture.txt, 9).
+    - For each measure, the 20 daily values are treated as independent
+      observations. Reported: mean +/- t(0.975, 19) * s / sqrt(20), t = 2.093.
+    - Percentiles are computed within each day (linear interpolation), then
+      averaged over the 20 days like any other measure.
+    - Adequacy of 20 replications (normal and busy days):
+        security waits and time in system: half-width about 6% of the mean or less
+          (e.g. busy-day time in system 2.54 +/- 0.10 min);
+        bag check waits with 2 servers: about 9-13% (e.g. baseline 0.30 +/- 0.04 min);
+        bag check waits with 3 servers are so small that the relative half-width
+          is large (baseline_3bag mean 0.03 +/- 0.01 min, p90 0.02 +/- 0.03 min),
+          but the absolute uncertainty is under 2 seconds.
+      This is precise enough to compare scenarios, because the differences found
+      are many times larger than the half-widths. Under overload (2 bag servers at
+      k = 1.75) the bag check wait is far more variable (9.8 +/- 3.5 min); the
+      conclusion (very long waits) is clear, but a precise value would need more
+      replications.
+
+5. Comparing scenarios
+    - A design change is judged on the means and 95% CIs of the same measure
+      under the same traffic level k. Where the intervals do not overlap, the
+      difference is treated as significant.
+    - Only one design factor is changed at a time (number of bag servers); the
+      arrival multiplier k sets the traffic level and is not a design change.
+    - The experiment and its results are in Docs/Scenarios.txt.
+
+6. Bottleneck analysis
+    6.1 Utilization by hand (no simulation)
+        Mean inter-arrival time, E[max(0, X)] for X ~ Burr 4p (A9), by numerical
+        integration of P(X > x): 0.729 min, so lambda = 1.372/min (82.3/hr),
+        about 1,317 arrivals in 16 hours. (P(gap clipped to 0) = 0.008.)
+        Mean bag check service = exp(4.64 + 0.29^2/2) s = 108.0 s = 1.800 min (A10).
+        Mean security service = 24.72 * G(4.77/3.02) / G(3.77/3.02) s = 24.3 s = 0.405 min (A11).
+        Bag check load:  rho = k * 0.45 * lambda * 1.800 / c
+        Security load:   k * lambda * 0.405 (for lane 1 alone)
+
+                      Bag check, c = 2     Bag check, c = 3     Security (lane 1 alone)
+          k = 1.0          0.555                0.370                 0.556
+          k = 1.5          0.833                0.555                 0.833
+          k = 1.75         0.972                0.648                 0.972
+          k = 2.0          1.111                0.741                 1.111
+
+    6.2 Confirmation by simulation (baseline, 20 replications)
+        Arrivals 1318 +/- 11 (hand: 1317). Utilization: bag check 0.543,
+        lane 1 0.540 (hand: 0.555, 0.556). The simulated values are slightly
+        lower because they are divided by the full day length, which includes the
+        time after 8:00 pm when the lines drain (960 / ~990 min ~ 0.97).
+    6.3 Interpretation
+        At the baseline both stations carry about the same load (~0.55). Security,
+        however, has a second lane that opens when the line exceeds 10 (A6), while
+        bag check has no backup. As traffic grows, bag check reaches rho = 0.97 at
+        k = 1.75 and exceeds 1 at k = 2.0 (more work arrives than two servers can
+        do), so its line grows without limit and passengers are turned away. This
+        identifies bag check as the bottleneck. With 3 bag servers its load stays
+        below 0.75 at every traffic level, and security (load 1.11 for lane 1 at
+        k = 2.0, relieved only by lane 2) becomes the next bottleneck.
+    6.4 Load sweep
+        k = 1.0, 1.5, 1.75 and 2.0 for both 2 and 3 bag servers (Docs/Scenarios.txt).
+
+7. Sensitivity analysis
+    Lane-2 thresholds (A6), baseline traffic, 20 replications. This was an
+    exploratory run with the thresholds changed one at a time; it is not part of
+    scenario.py.
+        Open when waiting >   Close when waiting <   Security wait   Lane 2 open
+                10                    3                  10.1 s          0.0%   (A6)
+                 5                    2                  10.1 s          0.0%
+                 3                    1                   9.7 s          0.2%
+                 1                    1                   5.0 s          4.7%
+                 0                    1                   0.6 s         74.9%
+    Conclusion: at baseline traffic the lane-2 rule hardly matters; the security
+    wait is short because lane 1 is only about 54% busy, not because of the
+    threshold. A6 was therefore left unchanged.
+
+8. Verification and validation
+    Verification (does the code do what the model says?) - Docs/Tests.txt:
+    routing-rule tests, customer conservation, closing-time rules, FIFO order,
+    reproducibility, extreme conditions, sample means of every distribution, and
+    an M/M/1 and M/M/2 benchmark against the Erlang C formula.
+    Validation (does the model match CHO?):
+      - Face validity: arrivals and utilizations agree with the hand calculation
+        (section 6); waits rise sharply as load approaches 1, as queueing theory
+        predicts.
+      - Comparison with real data: the plan (Assumptions.txt) is to compare the
+        mean security wait with iFly wait times for CHO. The simulated baseline
+        security wait is about 10 s (mean) and 32 s (p90).
+
+9. Limitations
+    - Input data are synthetic (MuseAI, based on iFly), not observed at CHO.
+    - Arrivals have the same rate all day (A13 scales it uniformly); real rush
+      periods would produce longer waits than the baseline shows.
+    - One shared random stream per replication (partial common random numbers).
+    - Out of scope (Assumptions.txt): PreCheck, secondary screening, the check-in
+      step, staff breaks, flight delays.

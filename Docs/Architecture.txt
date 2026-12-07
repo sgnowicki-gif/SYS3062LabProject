@@ -1,0 +1,127 @@
+SYS 3062 Lab Project - Software Architecture Specification
+Sebastian Nowicki & Pearce Buckley
+
+1. Purpose
+    A discrete-event simulation of one operating day of bag check and TSA
+    security at CHO, as defined by the model diagram (Docs/SYS3062_Project.pdf)
+    and the assumptions A1-A14 (Docs/Assumptions.txt). This document describes
+    how the code is organized and why.
+
+2. Language and libraries
+    Python 3.8+, standard library only. Nothing to install.
+      heapq        - the future event list (priority queue)
+      collections  - deque for FIFO queues
+      dataclasses  - Passenger, Station and Params records
+      random       - random.Random (Mersenne Twister) for all random variates
+      statistics   - means, standard deviations, percentiles
+      unittest     - verification tests
+    Why not SimPy: the model has 2 stations and 4 event types, so a short,
+    explicit event loop is easy to read and to verify by hand, and it avoids a
+    dependency (Agent.txt rule 5). Every distribution is sampled with the
+    standard library (inverse transform for Burr, lognormvariate, gammavariate),
+    so numpy/scipy are not needed either.
+
+3. Directory layout
+    Code/Model/          the simulation model (a Python package)
+        params.py        configuration file - every parameter, tagged with its assumption ID
+        distributions.py random variates (A2, A9, A10, A11, A13)
+        entities.py      Passenger and Station records (plain data)
+        routing.py       routing rules and the lane-2 open/close policy (A2-A6, A14)
+        simulation.py    the event loop for one day (A1, A7, A8, A12)
+        metrics.py       per-day performance measures
+        __init__.py      exports Params, simulate_day, summarize_day, MEASURES
+    Code/Experiment/
+        main.py          runs ONE configuration (20 replications), prints mean +/- 95% CI
+        scenario.py      lists every configuration we examine and runs main.py across them
+    Tests/test_model.py  verification tests (Docs/Tests.txt)
+    Docs/                model diagram, assumptions, this spec, test/analysis/scenario specs
+
+4. Run flow
+    scenario.py                      for each scenario in SCENARIOS:
+      -> main.run_configuration        for replication i = 0..19:
+        -> Model.simulate_day(params, seed = 3062 + i)
+          -> DaySimulation.run()         process events until none are left
+        -> Model.summarize_day(sim)    one dict of measures for that day
+      -> main.print_table              mean +/- 95% CI per measure, per scenario
+      -> main.write_csv (optional)     one row per (scenario, day)
+    main.py follows the same path for a single configuration given on the
+    command line (--arrival-multiplier, --bag-servers).
+
+5. Component-to-data-structure mapping
+    Model component             Code
+    Passenger                   entities.Passenger (id, arrival time, has_bag, and the
+                                queue-in / start / end time and server at each station,
+                                turned_away flag)
+    Queue (unlimited FIFO)      collections.deque in Station.queue (A7)
+    Servers / lanes             Station.busy: list, one slot per server (None = idle);
+                                index 0 = server 1 / lane 1, index 1 = server 2 / lane 2
+    Lane 2 open / closed        Station.is_open[k]
+    Bag check, security         two Station objects in DaySimulation.stations
+    Simulation clock            DaySimulation.now (minutes; t = 0 is 4:00 am)
+    Future event list           heap of (time, sequence no., handler, data)
+    Parameters                  params.Params, a frozen dataclass (read-only)
+    Day results                 dict keyed by metrics.MEASURES
+
+6. Events (simulation.py)
+    _on_arrival        create a passenger (draw has_bag, A2); schedule the next arrival
+                       if it is before 8:00 pm (A1, A9, A13); route the passenger (A3)
+    _on_bag_done       free the server, start the next passenger in line, then route the
+                       finished passenger to security or turned away (A1, A3, A4)
+    _on_security_done  free the lane; if it is lane 2 and fewer than 3 are waiting, close
+                       lane 2 (A6); start the next passenger in line (A5)
+    _on_close          at 8:30 pm: everyone still waiting is turned away, and no new
+                       service starts (A1)
+    Joining the security line opens lane 2 if more than 10 are waiting (A6).
+    Events at the same time are processed in the order they were scheduled
+    (the sequence number breaks ties), so the run is fully deterministic.
+    The run ends when the event list is empty, i.e. after the last passenger leaves.
+
+7. Routing rules (routing.py)
+    Routing rules are pure functions (customer, stations, params, rng) -> destination
+    (Agent.txt rule 3): they read the state but never change it, so they can be
+    tested in isolation.
+      route_arrival          has a bag -> bag check, else -> security        (A2, A3)
+      route_after_bag_check  -> security, or turned away after 8:30 pm       (A1, A3)
+      pick_bag_server        lowest-numbered idle server                     (A4, A14)
+      pick_lane              lowest-numbered lane that is open and idle      (A5, A6)
+    The lane-2 policy (A6) is two small functions, lane2_should_open and
+    lane2_should_close, also in routing.py.
+
+8. Central configuration
+    Every parameter lives once, in Code/Model/params.py, with the assumption ID it
+    implements (Agent.txt: each rule exists in one place). A scenario is the default
+    Params with a few fields replaced (dataclasses.replace); scenario.py lists only
+    the fields that differ. Time is in minutes everywhere; the service-time
+    samplers convert the fitted seconds to minutes.
+
+9. Random-number policy
+    - Each replication gets its own random.Random(seed), with seed = 3062 + i
+      for replication i (i = 0..19). Runs are exactly reproducible.
+    - All random draws in a replication (inter-arrival times, bag yes/no, service
+      times) come from that one stream, in event order.
+    - Every scenario uses the same 20 seeds. Scenarios therefore start from the
+      same random numbers, but drift apart once a design change alters the order
+      of events (e.g. a third bag server). This is a partial form of common random
+      numbers. Separate streams per process (arrivals, bag check, security) would
+      keep the arrival sequence identical across scenarios; this is a possible
+      improvement and would require only a change in simulation.py.
+
+10. Outputs and trace
+    summarize_day returns the measures defined in Docs/Analysis.txt. main.py and
+    scenario.py print them as mean +/- 95% CI and can write every replication to
+    CSV (--csv). Each Passenger record keeps the time stamps of every step it
+    reached, so a full passenger-level trace of any day is available from
+    DaySimulation.passengers. There is no separate printed event log.
+
+11. Coding rules (Docs/Agent.txt)
+    Assumption ID cited before a change is coded; routing rules stay pure;
+    functions do one thing and fit on a screen (about 25 lines); no new
+    dependencies or abstract base classes; tests are never weakened to pass;
+    new code fits this layout.
+
+12. How to extend
+    New scenario       add one line to SCENARIOS in scenario.py
+    New parameter      add it to params.py with its assumption ID
+    New rule           add the assumption to Assumptions.txt first, then a pure
+                       function in routing.py and a test in Tests/test_model.py
+    New measure        add it to MEASURES and summarize_day in metrics.py

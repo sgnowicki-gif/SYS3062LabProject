@@ -1,10 +1,13 @@
 SYS 3062 Lab Project - Scenarios and Experimental Design
 Sebastian Nowicki & Pearce Buckley
 
-Scenarios are defined in Code/Experiment/scenarios.py. Run all of them side by side with:
-    python Code/Experiment/run_experiment.py
-or one of them with:
-    python Code/Experiment/run_experiment.py --scenario <name>
+Scenarios are defined in Code/Experiment/scenario.py. Run all of them side by side with:
+    python Code/Experiment/scenario.py
+or some of them with:
+    python Code/Experiment/scenario.py --only <name> [<name> ...]
+A single configuration can also be run directly with main.py, e.g.
+    python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3
+How the results are measured and compared is defined in Docs/Analysis.txt.
 
 Experiment question
     Bag check is the bottleneck (see the 2-server stress tests below). Does adding a
