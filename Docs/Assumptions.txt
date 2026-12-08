@@ -30,12 +30,20 @@ Assumptions:
     servers instead of the two in 4. They share one queue, and a passenger goes to the
     lowest-numbered idle server (server 1, then 2, then 3). Server 3 is always open and has the
     same service time as 10. Everything else is unchanged. See Docs/Scenarios.txt.
+15. Experiment variant - on-demand third bag check server. Same as 14, except that server 3
+    starts the day closed. It opens when more than 3 passengers are waiting at bag check, and
+    it closes after finishing service of its current customer if fewer than 1 passenger is
+    waiting (the line is empty). This is the same kind of rule as lane 2 in 6. The threshold is
+    lower than lane 2's because bag check service is slower: with 2 servers, 3 people waiting
+    already means a wait of about 3 minutes. Opening is instantaneous (the agent is assumed to
+    be on standby nearby). Only the staffing policy of server 3 differs from 14.
+    See Docs/Scenarios.txt.
 
 Goal: Estimate waiting times at bag check and security over an operating day, and see what changes them.
 
 Measures: Mean queue wait at bag check and at security, and mean time in system.
     90th percentile of each of those three (computed per day, then averaged over replications).
-    Utilization (bag check, lane 1, lane 2), max queue lengths, fraction of the day lane 2 is open, passengers turned away at 8:30.
+    Utilization (bag check, lane 1, lane 2), max queue lengths, fraction of the day lane 2 is open, fraction of the day bag server 3 is open (A14, A15), passengers turned away at 8:30.
 
 Runs: 20 replications.
 
@@ -49,5 +57,5 @@ Parameters: Burr 4p (2.08, 1.76, 5.37, -.05) = (scale, c, d, loc).
     Lognormal (4.64, .29) = (log-mean, log-sd).
     Generalized Gamma (24.72, 3.77, 3.02) = (scale, d, p); in scipy use gengamma(a=1.248, c=3.02, scale=24.72).
 
-Notes: "The queue" in 6 is the waiting queue (passengers waiting, not in service).
+Notes: "The queue" in 6 and 15 is the waiting queue (passengers waiting, not in service).
     Passengers who finish bag check after 8:30 are turned away (no new service starts after 8:30).

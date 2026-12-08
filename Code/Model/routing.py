@@ -46,3 +46,15 @@ def lane2_should_open(stations, params):
 def lane2_should_close(stations, params):
     """A6: close lane 2 (checked as it finishes a service) when < 3 waiting."""
     return len(stations["security"].queue) < params.lane2_close_below
+
+
+def bag3_should_open(stations, params):
+    """A15: open on-demand bag server 3 when more than 3 passengers are WAITING."""
+    bag = stations["bag_check"]
+    return (params.bag3_on_demand and bag.n_servers >= 3 and not bag.is_open[2]
+            and len(bag.queue) > params.bag3_open_above)
+
+
+def bag3_should_close(stations, params):
+    """A15: close on-demand server 3 (checked as it finishes a service) when < 1 waiting."""
+    return params.bag3_on_demand and len(stations["bag_check"].queue) < params.bag3_close_below

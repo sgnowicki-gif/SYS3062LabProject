@@ -24,6 +24,12 @@ class Params:
     lane2_open_above: int = 10
     lane2_close_below: int = 3
 
+    # A15: on-demand third bag server (only with n_bag_servers = 3). Starts
+    # closed; opens when waiting queue > 3, closes when waiting queue < 1.
+    bag3_on_demand: bool = False
+    bag3_open_above: int = 3
+    bag3_close_below: int = 1
+
     # A9: inter-arrival Burr 4p (scale, c, d, loc), minutes.
     burr_scale: float = 2.08
     burr_c: float = 1.76

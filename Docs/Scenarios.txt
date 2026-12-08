@@ -7,16 +7,21 @@ or some of them with:
     python Code/Experiment/scenario.py --only <name> [<name> ...]
 A single configuration can also be run directly with main.py, e.g.
     python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3
+    python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3 --on-demand
 How the results are measured and compared is defined in Docs/Analysis.txt.
 
 Experiment question
     Bag check is the bottleneck (see the 2-server stress tests below). Does adding a
     third bag check server (A14) shorten waits, from a normal day up to double traffic?
+    Follow-up: how much of that benefit remains if server 3 is staffed only when
+    the line builds (on demand, A15)?
 
 Experimental design
-    Factors: bag check servers (2 = current, 3 = proposed, A14)
+    Factors: bag check configuration (2 servers = current; 3 servers always open,
+             A14; 3 servers with server 3 on demand, A15)
              x arrival level (A13: k = 1.0 normal, 1.5 busy, 1.75 and 2.0 stress)
-             = 8 scenarios. Only one design change (the server count) is made.
+             = 12 scenarios. Each comparison changes one thing: 2 -> 3 servers
+             (A14), or, with 3 servers, only the staffing policy of server 3 (A15).
     Replications: 20 one-day runs per scenario (A12, "Runs").
     Seeds: replication i uses seed 3062 + i in every scenario. All random draws
         come from one shared stream, so two scenarios start identically but
@@ -28,14 +33,18 @@ Experimental design
         computed within each day and then averaged over the 20 days.
 
 Scenarios
-    baseline           2 bag servers, k = 1.0   (A1-A12 as written)
-    baseline_3bag      3 bag servers, k = 1.0   (A14)
-    busy               2 bag servers, k = 1.5   (A13)
-    busy_3bag          3 bag servers, k = 1.5   (A13 + A14)
-    stress_1.75        2 bag servers, k = 1.75  (A13)
-    stress_1.75_3bag   3 bag servers, k = 1.75  (A13 + A14)
-    stress_2.0         2 bag servers, k = 2.0   (A13)
-    stress_2.0_3bag    3 bag servers, k = 2.0   (A13 + A14)
+    baseline              2 bag servers, k = 1.0             (A1-A12 as written)
+    baseline_3bag         3 bag servers, k = 1.0             (A14)
+    baseline_3bag_od      3 bag servers, on demand, k = 1.0  (A15)
+    busy                  2 bag servers, k = 1.5             (A13)
+    busy_3bag             3 bag servers, k = 1.5             (A13 + A14)
+    busy_3bag_od          3 bag servers, on demand, k = 1.5  (A13 + A15)
+    stress_1.75           2 bag servers, k = 1.75            (A13)
+    stress_1.75_3bag      3 bag servers, k = 1.75            (A13 + A14)
+    stress_1.75_3bag_od   3 bag servers, on demand, k = 1.75 (A13 + A15)
+    stress_2.0            2 bag servers, k = 2.0             (A13)
+    stress_2.0_3bag       3 bag servers, k = 2.0             (A13 + A14)
+    stress_2.0_3bag_od    3 bag servers, on demand, k = 2.0  (A13 + A15)
 
 Results (20 replications, seeds 3062-3081; waits/times in minutes, +/- 95% CI)
 
@@ -69,6 +78,23 @@ Results (20 replications, seeds 3062-3081; waits/times in minutes, +/- 95% CI)
   Max queue, bag check    31.0            6.3             129.9             8.3
   Max queue, security     11.3           11.7              12.4            12.2
 
+  On-demand server 3 (A15) vs always open (A14) vs 2 servers
+                          Bag wait mean   Bag wait p90    Time in system  Server 3 open
+  k = 1.0   2 servers     0.30 +/- 0.04   1.11 +/- 0.11   1.52 +/- 0.03      0%
+            on demand     0.26 +/- 0.02   1.02 +/- 0.06   1.51 +/- 0.02      0.8%
+            always open   0.03 +/- 0.01   0.02 +/- 0.03   1.42 +/- 0.02    100%
+  k = 1.5   2 servers     1.62 +/- 0.15   4.43 +/- 0.42   2.54 +/- 0.10      0%
+            on demand     0.68 +/- 0.02   1.78 +/- 0.03   2.15 +/- 0.05     10.5%
+            always open   0.15 +/- 0.02   0.59 +/- 0.06   1.94 +/- 0.04    100%
+  k = 1.75  2 servers     9.76 +/- 3.45  20.43 +/- 6.29   6.85 +/- 1.60      0%
+            on demand     0.87 +/- 0.03   2.00 +/- 0.06   2.86 +/- 0.06     24.6%
+            always open   0.28 +/- 0.03   1.02 +/- 0.08   2.60 +/- 0.04    100%
+  k = 2.0   2 servers    51.03 +/- 6.43  94.97 +/- 10.26 24.70 +/- 2.80      0%
+            on demand     1.22 +/- 0.05   2.55 +/- 0.11   3.40 +/- 0.05     41.4%
+            always open   0.51 +/- 0.05   1.60 +/- 0.14   3.08 +/- 0.03    100%
+  No one is turned away in any 3-server scenario. Security waits and utilization
+  are within the confidence intervals of the always-open scenarios.
+
 Observations
     - The baseline is lightly loaded: servers are busy about 54% of the time and
       lane 2 never opens.
@@ -87,3 +113,12 @@ Observations
     - Side effect at every level: the security wait rises slightly (e.g. busy day
       0.60 -> 0.66 min), because bag passengers reach security sooner and in
       larger bunches.
+    - On-demand server 3 (A15): on a normal day it almost never opens (0.8% of
+      the day) and changes little. On a busy day it cuts the mean bag wait from
+      1.62 to 0.68 min while open only 10.5% of the day (about 1.7 of 16.5 hours).
+      Under stress it still prevents any turn-aways, open 25-41% of the day.
+      Always-open gives the shortest waits at every level (CIs do not overlap
+      with on demand for k >= 1.5); on demand gives most of the improvement over
+      2 servers for a fraction of the staff time. It suits days that are busy
+      but not overloaded, and would likely do better with real rush hours,
+      which A13 does not model.

@@ -46,6 +46,14 @@ Third bag check server (TestThirdBagServer)
     - Server 3 is picked only when servers 1 and 2 are both busy   [A14]
     - On a busy day with 3 servers, all three serve passengers      [A14]
 
+On-demand third bag server (TestOnDemandThirdServer)
+    - Server 3 opens at 4 waiting (not 3); closes at 0 waiting (not 1) [A15]
+    - Without on-demand (A14), server 3 never opens or closes         [A14, A15]
+    - A closed server 3 is never picked, even when 1 and 2 are busy   [A15]
+    - Very fast bag check: server 3 never opens and serves no one     [A15]
+    - Busy day: server 3 is open for part of the day (not 0%, not 100%)
+      and serves passengers                                           [A15]
+
 Queueing-theory benchmark (TestQueueingBenchmark)          [A4, A7]
     Bag check is turned into a pure M/M/c queue for the test only: every
     passenger has a bag, arrivals and services are exponential, security takes

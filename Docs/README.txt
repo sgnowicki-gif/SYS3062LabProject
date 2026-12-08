@@ -10,7 +10,7 @@ Charlottesville-Albemarle Airport (CHO). Only Python 3.8+ is needed (standard li
 
 Project documents (Docs/)
     SYS3062_Project.pdf     1. Model diagram
-    Assumptions.txt         2. Assumption document (A1-A14, measures, parameters)
+    Assumptions.txt         2. Assumption document (A1-A15, measures, parameters)
     Architecture.txt        3. Software architecture specification
     Tests.txt               4. Test specification
     Analysis.txt            5. Analysis specification
@@ -23,7 +23,7 @@ Code layout (details in Docs/Architecture.txt)
         params.py           Configuration file: every parameter, tagged with its assumption ID
         distributions.py    Random variates: arrivals, bag check, security (A2, A9-A11, A13)
         entities.py         Passenger and Station records
-        routing.py          Pure routing rules + lane-2 open/close policy (A2-A6, A14)
+        routing.py          Pure routing rules + lane-2 / server-3 open/close policies (A2-A6, A14, A15)
         simulation.py       Event loop for one operating day (A1, A7, A8, A12)
         metrics.py          Per-day performance measures
     Code/Experiment/
@@ -36,5 +36,6 @@ How to run (from the repo root)
     python Code/Experiment/scenario.py                                  # all scenarios
     python Code/Experiment/main.py                                      # baseline only
     python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3
+    python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3 --on-demand
     python Code/Experiment/scenario.py --csv all_results.csv
     python -m unittest discover -s Tests -v

@@ -4,7 +4,7 @@ Sebastian Nowicki & Pearce Buckley
 1. Purpose
     A discrete-event simulation of one operating day of bag check and TSA
     security at CHO, as defined by the model diagram (Docs/SYS3062_Project.pdf)
-    and the assumptions A1-A14 (Docs/Assumptions.txt). This document describes
+    and the assumptions A1-A15 (Docs/Assumptions.txt). This document describes
     how the code is organized and why.
 
 2. Language and libraries
@@ -26,7 +26,7 @@ Sebastian Nowicki & Pearce Buckley
         params.py        configuration file - every parameter, tagged with its assumption ID
         distributions.py random variates (A2, A9, A10, A11, A13)
         entities.py      Passenger and Station records (plain data)
-        routing.py       routing rules and the lane-2 open/close policy (A2-A6, A14)
+        routing.py       routing rules, lane-2 and server-3 open/close policies (A2-A6, A14, A15)
         simulation.py    the event loop for one day (A1, A7, A8, A12)
         metrics.py       per-day performance measures
         __init__.py      exports Params, simulate_day, summarize_day, MEASURES
@@ -45,7 +45,7 @@ Sebastian Nowicki & Pearce Buckley
       -> main.print_table              mean +/- 95% CI per measure, per scenario
       -> main.write_csv (optional)     one row per (scenario, day)
     main.py follows the same path for a single configuration given on the
-    command line (--arrival-multiplier, --bag-servers).
+    command line (--arrival-multiplier, --bag-servers, --on-demand).
 
 5. Component-to-data-structure mapping
     Model component             Code
@@ -55,7 +55,8 @@ Sebastian Nowicki & Pearce Buckley
     Queue (unlimited FIFO)      collections.deque in Station.queue (A7)
     Servers / lanes             Station.busy: list, one slot per server (None = idle);
                                 index 0 = server 1 / lane 1, index 1 = server 2 / lane 2
-    Lane 2 open / closed        Station.is_open[k]
+    Lane 2 / bag server 3       Station.is_open[k]
+      open or closed
     Bag check, security         two Station objects in DaySimulation.stations
     Simulation clock            DaySimulation.now (minutes; t = 0 is 4:00 am)
     Future event list           heap of (time, sequence no., handler, data)
@@ -65,13 +66,16 @@ Sebastian Nowicki & Pearce Buckley
 6. Events (simulation.py)
     _on_arrival        create a passenger (draw has_bag, A2); schedule the next arrival
                        if it is before 8:00 pm (A1, A9, A13); route the passenger (A3)
-    _on_bag_done       free the server, start the next passenger in line, then route the
-                       finished passenger to security or turned away (A1, A3, A4)
+    _on_bag_done       free the server; if it is an on-demand server 3 and no one is
+                       waiting, close it (A15); start the next passenger in line, then
+                       route the finished passenger to security or turned away (A1, A3, A4)
     _on_security_done  free the lane; if it is lane 2 and fewer than 3 are waiting, close
                        lane 2 (A6); start the next passenger in line (A5)
     _on_close          at 8:30 pm: everyone still waiting is turned away, and no new
                        service starts (A1)
     Joining the security line opens lane 2 if more than 10 are waiting (A6).
+    Joining the bag check line opens an on-demand server 3 if more than 3 are
+    waiting (A15).
     Events at the same time are processed in the order they were scheduled
     (the sequence number breaks ties), so the run is fully deterministic.
     The run ends when the event list is empty, i.e. after the last passenger leaves.
@@ -85,7 +89,8 @@ Sebastian Nowicki & Pearce Buckley
       pick_bag_server        lowest-numbered idle server                     (A4, A14)
       pick_lane              lowest-numbered lane that is open and idle      (A5, A6)
     The lane-2 policy (A6) is two small functions, lane2_should_open and
-    lane2_should_close, also in routing.py.
+    lane2_should_close, also in routing.py; the on-demand server-3 policy (A15)
+    is the same pair for bag check, bag3_should_open and bag3_should_close.
 
 8. Central configuration
     Every parameter lives once, in Code/Model/params.py, with the assumption ID it

@@ -14,6 +14,7 @@ MEASURES = [
     "mean_time_in_system", "p90_time_in_system",
     "util_bag_check", "util_lane1", "util_lane2",
     "max_queue_bag_check", "max_queue_security", "frac_day_lane2_open",
+    "frac_day_bag3_open",
 ]
 
 
@@ -39,6 +40,7 @@ def summarize_day(sim):
         "max_queue_bag_check": bag.max_queue,
         "max_queue_security": sec.max_queue,
         "frac_day_lane2_open": sec.open_time[1] / day,
+        "frac_day_bag3_open": bag.open_time[2] / day if bag.n_servers >= 3 else 0.0,
     }
 
 

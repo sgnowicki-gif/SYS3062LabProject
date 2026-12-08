@@ -12,8 +12,9 @@ import random
 from .distributions import bag_service, has_checked_bag, interarrival, security_service
 from .entities import Passenger, Station
 from .params import Params
-from .routing import (lane2_should_close, lane2_should_open, pick_bag_server,
-                      pick_lane, route_after_bag_check, route_arrival)
+from .routing import (bag3_should_close, bag3_should_open, lane2_should_close,
+                      lane2_should_open, pick_bag_server, pick_lane,
+                      route_after_bag_check, route_arrival)
 
 
 class DaySimulation:
@@ -29,10 +30,17 @@ class DaySimulation:
         self._seq = itertools.count()
         self.stations = {
             "bag_check": Station("bag_check", self.p.n_bag_servers,
-                                 [True] * self.p.n_bag_servers),
+                                 self._bag_servers_open_at_start()),
             "security": Station("security", self.p.n_lanes,
                                 [True] + [False] * (self.p.n_lanes - 1)),
         }
+
+    def _bag_servers_open_at_start(self):
+        """A4, A14: all bag servers open; A15: an on-demand server 3 starts closed."""
+        is_open = [True] * self.p.n_bag_servers
+        if self.p.bag3_on_demand and self.p.n_bag_servers >= 3:
+            is_open[2] = False
+        return is_open
 
     # ---------------------------------------------------------------- loop
     def run(self):
@@ -63,8 +71,12 @@ class DaySimulation:
         self._send(pax, route_arrival(pax, self.stations, self.p, self.rng))
 
     def _on_bag_done(self, k):
-        """A3, A4: free the server, pull the next passenger, route onward."""
-        pax = self._end_service(self.stations["bag_check"], k)
+        """A3, A4: free the server, pull the next passenger, route onward.
+        A15: an on-demand server 3 may close after this service."""
+        bag = self.stations["bag_check"]
+        pax = self._end_service(bag, k)
+        if k == 2 and bag3_should_close(self.stations, self.p):
+            self._set_open(bag, 2, False)
         self._fill_bag_check()
         self._send(pax, route_after_bag_check(pax, self.stations, self.p, self.rng))
 
@@ -87,6 +99,8 @@ class DaySimulation:
     def _send(self, pax, destination):
         if destination == "bag_check":
             self._join_queue(self.stations["bag_check"], pax)
+            if bag3_should_open(self.stations, self.p):
+                self._set_open(self.stations["bag_check"], 2, True)
             self._fill_bag_check()
         elif destination == "security":
             self._join_queue(self.stations["security"], pax)

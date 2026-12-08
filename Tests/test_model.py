@@ -185,6 +185,48 @@ class TestThirdBagServer(unittest.TestCase):
         self.assertEqual(servers, {0, 1, 2})
 
 
+ON_DEMAND = replace(P, n_bag_servers=3, bag3_on_demand=True)
+
+
+def make_bag3(queue_len, server3_open):
+    bag = Station("bag_check", 3, [True, True, server3_open])
+    bag.queue.extend(range(queue_len))
+    return {"bag_check": bag}
+
+
+class TestOnDemandThirdServer(unittest.TestCase):
+    def test_open_threshold(self):  # A15: opens when waiting > 3
+        self.assertFalse(routing.bag3_should_open(make_bag3(3, False), ON_DEMAND))
+        self.assertTrue(routing.bag3_should_open(make_bag3(4, False), ON_DEMAND))
+
+    def test_close_threshold(self):  # A15: closes when waiting < 1
+        self.assertFalse(routing.bag3_should_close(make_bag3(1, True), ON_DEMAND))
+        self.assertTrue(routing.bag3_should_close(make_bag3(0, True), ON_DEMAND))
+
+    def test_always_open_server_never_toggles(self):  # A14 is unchanged by A15
+        three = replace(P, n_bag_servers=3)
+        self.assertFalse(routing.bag3_should_open(make_bag3(50, False), three))
+        self.assertFalse(routing.bag3_should_close(make_bag3(0, True), three))
+
+    def test_closed_server_3_never_picked(self):  # A15
+        st = make_bag3(0, False)
+        st["bag_check"].busy = ["x", "y", None]
+        self.assertIsNone(routing.pick_bag_server(None, st, ON_DEMAND, None))
+
+    def test_never_opens_when_bag_check_is_fast(self):  # A15
+        fast = replace(ON_DEMAND, bag_mu=1.0)
+        sim = simulate_day(fast, seed=5)
+        self.assertEqual(summarize_day(sim)["frac_day_bag3_open"], 0.0)
+        self.assertTrue(all(p.bag_check_server != 2 for p in sim.passengers))
+
+    def test_opens_part_of_a_busy_day(self):  # A15
+        busy = replace(ON_DEMAND, arrival_multiplier=1.5)
+        sim = simulate_day(busy, seed=5)
+        frac = summarize_day(sim)["frac_day_bag3_open"]
+        self.assertTrue(0.0 < frac < 1.0)
+        self.assertTrue(any(p.bag_check_server == 2 for p in sim.passengers))
+
+
 def erlang_c_wait(lam, mu, c):
     """Textbook M/M/c mean wait in queue, Wq (Erlang C)."""
     a, rho = lam / mu, lam / (c * mu)

@@ -8,6 +8,7 @@ Usage (from the repo root):
     python Code/Experiment/main.py                                  # baseline
     python Code/Experiment/main.py --arrival-multiplier 1.5         # busy day (A13)
     python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3   # A13 + A14
+    python Code/Experiment/main.py --arrival-multiplier 1.5 --bag-servers 3 --on-demand  # A15
     python Code/Experiment/main.py --reps 20 --seed 3062 --csv results.csv
 
 All other parameters come from the configuration file Code/Model/params.py.
@@ -86,6 +87,8 @@ def parse_args():
                     default=Params.arrival_multiplier, help="A13 arrival-rate multiplier k")
     ap.add_argument("--bag-servers", type=int, default=Params.n_bag_servers,
                     help="number of bag check servers (A4; A14 experiment = 3)")
+    ap.add_argument("--on-demand", action="store_true",
+                    help="A15: server 3 opens/closes with the line (needs --bag-servers 3)")
     ap.add_argument("--reps", type=int, default=Params.n_reps)
     ap.add_argument("--seed", type=int, default=Params.base_seed)
     ap.add_argument("--csv", help="optional path for per-replication results")
@@ -95,9 +98,10 @@ def parse_args():
 def main():
     args = parse_args()
     params = replace(Params(), arrival_multiplier=args.arrival_multiplier,
-                     n_bag_servers=args.bag_servers, n_reps=args.reps,
-                     base_seed=args.seed)
+                     n_bag_servers=args.bag_servers, bag3_on_demand=args.on_demand,
+                     n_reps=args.reps, base_seed=args.seed)
     label = f"k={params.arrival_multiplier}, {params.n_bag_servers} bag"
+    label += " (on demand)" if params.bag3_on_demand else ""
     results = {label: run_configuration(params)}
     print_header(params.n_reps, params.base_seed)
     print_table(results)
